@@ -7,6 +7,9 @@ import type { ExerciseDbExercise } from "@/lib/exerciseDb";
 import { getExerciseRequirements } from "@/lib/exerciseRequirements";
 import type { SavedWorkout } from "@/lib/savedWorkout";
 
+const WORKOUT_LIST_STORAGE_KEY = "ironclad-workout-list";
+const WORKOUT_LIST_UPDATED_EVENT = "ironclad-workout-list-updated";
+
 function titleCase(value: string): string {
   return value
     .split(/[\s-]+/)
@@ -105,6 +108,7 @@ function fallbackInstructions(exercise: ExerciseDbExercise): string[] {
 }
 
 export function WorkoutSearch({ exercises }: { exercises: ExerciseDbExercise[] }) {
+  const [hasLoadedWorkoutList, setHasLoadedWorkoutList] = useState(false);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
@@ -115,14 +119,34 @@ export function WorkoutSearch({ exercises }: { exercises: ExerciseDbExercise[] }
   const [plannedWeight, setPlannedWeight] = useState("");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("ironclad-workout-list");
-    if (!saved) return;
-    setWorkoutList(JSON.parse(saved) as SavedWorkout[]);
+    const saved = window.localStorage.getItem(WORKOUT_LIST_STORAGE_KEY);
+    if (saved) setWorkoutList(JSON.parse(saved) as SavedWorkout[]);
+    setHasLoadedWorkoutList(true);
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem("ironclad-workout-list", JSON.stringify(workoutList));
-  }, [workoutList]);
+    if (!hasLoadedWorkoutList) return;
+    window.localStorage.setItem(WORKOUT_LIST_STORAGE_KEY, JSON.stringify(workoutList));
+    window.dispatchEvent(new CustomEvent(WORKOUT_LIST_UPDATED_EVENT, { detail: workoutList }));
+  }, [hasLoadedWorkoutList, workoutList]);
+
+  useEffect(() => {
+    function handleWorkoutListUpdated(event: Event) {
+      setWorkoutList((event as CustomEvent<SavedWorkout[]>).detail);
+    }
+
+    function handleStorage(event: StorageEvent) {
+      if (event.key !== WORKOUT_LIST_STORAGE_KEY) return;
+      setWorkoutList(event.newValue ? (JSON.parse(event.newValue) as SavedWorkout[]) : []);
+    }
+
+    window.addEventListener(WORKOUT_LIST_UPDATED_EVENT, handleWorkoutListUpdated);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener(WORKOUT_LIST_UPDATED_EVENT, handleWorkoutListUpdated);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, []);
 
   useEffect(() => {
     const queryString = searchParams.toString();

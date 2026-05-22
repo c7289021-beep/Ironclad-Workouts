@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WorkoutGenerator } from "@/components/WorkoutGenerator";
 import { WorkoutSearch } from "@/components/WorkoutSearch";
 import { getExercisesForSelection } from "@/lib/exerciseDb";
 import { parseWorkoutSelection, selectionLabel } from "@/lib/workoutSelection";
@@ -80,7 +81,10 @@ export default async function WorkoutPage({ searchParams }: WorkoutPageProps) {
       ) : null}
 
       {exercises.length > 0 ? (
-        <WorkoutSearch exercises={exercises} />
+        <>
+          <WorkoutGenerator exercises={exercises} />
+          <WorkoutSearch exercises={exercises} />
+        </>
       ) : result.ok ? (
         <section className="mt-8 rounded-sm border border-surface-border bg-surface-card p-6 text-center shadow-card">
           <h2 className="font-heading text-xl font-semibold uppercase tracking-wide text-foreground">
